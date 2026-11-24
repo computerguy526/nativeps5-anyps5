@@ -1,0 +1,4 @@
+# Exact "<full commit sha> <author e-mail>" pairs of upstream-authored commits that keep their author's e-mail
+# (owner's decision 2026-11-24). Never a pattern; only the author of that exact commit is excused.
+e86f2fd6976c6b832bf1adfccedd6ac3791d1fef angrysandhill@gmail.com
+095b43c26728d36407ac1bca5eb702cb21736894 johngianno2000@gmail.com
