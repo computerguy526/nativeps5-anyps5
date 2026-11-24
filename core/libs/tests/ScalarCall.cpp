@@ -569,9 +569,8 @@ static void CheckImageSamplerField() {
             Require(cfg.FindBlockByProgramCounter(0u).terminator.kind == TerminatorKind::Branch);
         }
         for (const auto opcode : {0x20u, 0x60u}) {
-            ExpectThrow("escapes the constant-offset call/return model", [=] {
-                Build({Call(0u, link, 3u), Image(4u, opcode, 0u), Sopp(12u, 1u), Sop1(16u, 0u, 0x20u, link)});
-            });
+            ExpectThrow("escapes the constant-offset call/return model",
+                        [=] { Build({Call(0u, link, 3u), Image(4u, opcode, 0u), Sopp(12u, 1u), Sop1(16u, 0u, 0x20u, link)}); });
         }
     }
 }

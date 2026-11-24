@@ -24,16 +24,13 @@ constexpr std::array<std::uint32_t, 4> Resident{0x12345678u, 0x9abcdef0u, 0x3f80
 constexpr std::array<std::uint32_t, 4> Written{0x11111111u, 0x22222222u, 0x33333333u, 0x44444444u};
 
 alignas(256) constexpr std::array<std::uint32_t, 31> Code{
-    0x7e0202ffu, Untouched, 0x7e0402ffu, Untouched, 0x7e0602ffu, Untouched, 0x7e0802ffu, Untouched,
-    0x7e0a02ffu, Written[0], 0x7e0c02ffu, Written[1], 0x7e0e02ffu, Written[2], 0x7e1002ffu, Written[3],
-    0xe00c0000u, 0x80010100u, 0xbf8c0f70u,
-    0xe01c0000u, 0x80010500u,
-    0xe0700000u, 0x80000100u, 0xe0700004u, 0x80000200u, 0xe0700008u, 0x80000300u, 0xe070000cu, 0x80000400u,
-    0xbf8c0f70u, 0xbf810000u,
+    0x7e0202ffu, Untouched,   0x7e0402ffu, Untouched,   0x7e0602ffu, Untouched,   0x7e0802ffu, Untouched,   0x7e0a02ffu, Written[0],  0x7e0c02ffu,
+    Written[1],  0x7e0e02ffu, Written[2],  0x7e1002ffu, Written[3],  0xe00c0000u, 0x80010100u, 0xbf8c0f70u, 0xe01c0000u, 0x80010500u, 0xe0700000u,
+    0x80000100u, 0xe0700004u, 0x80000200u, 0xe0700008u, 0x80000300u, 0xe070000cu, 0x80000400u, 0xbf8c0f70u, 0xbf810000u,
 };
 
 class LowBlock {
-public:
+  public:
     LowBlock() : block(static_cast<std::uint32_t*>(GuestArena::GuestArenaAllocate_nid_postfix(BlockBytes, BlockBytes))) {
         Require(block != nullptr, "GCN invalid buffer format: cannot allocate the buffer block in the guest arena");
         GuestArena::GuestArenaCommit_nid_postfix(block, BlockBytes, 0x04u, BlockBytes);
@@ -51,13 +48,14 @@ public:
     std::uint32_t* Source() const { return block + 64; }
     bool Addressable() const { return reinterpret_cast<std::uintptr_t>(block) + BlockBytes <= GcnAddressLimit; }
 
-private:
+  private:
     std::uint32_t* block = nullptr;
 };
 
 std::array<std::uint32_t, 4> Descriptor(const std::uint32_t* data, std::uint32_t dataFormat, std::uint32_t numberFormat) {
     const auto address = reinterpret_cast<std::uintptr_t>(data);
-    return {static_cast<std::uint32_t>(address), static_cast<std::uint32_t>((address >> 32u) & 0xffffu), 16u, 0xfacu | (numberFormat << 12u) | (dataFormat << 15u)};
+    return {static_cast<std::uint32_t>(address), static_cast<std::uint32_t>((address >> 32u) & 0xffffu), 16u,
+            0xfacu | (numberFormat << 12u) | (dataFormat << 15u)};
 }
 
 std::array<std::uint32_t, 4> Read(const std::uint32_t* data) {
@@ -86,12 +84,10 @@ void Run(AgcDriver::VulkanDevice& device, const LowBlock& block, std::uint32_t d
     std::copy(source.begin(), source.end(), userData.begin() + 4);
     const std::array<ShaderRecompiler::MemoryRegion, 1> memory{{{reinterpret_cast<std::uintptr_t>(Code.data()), std::as_bytes(std::span(Code))}}};
     const ShaderRecompiler::ShaderComputeStageInfo compute{{64u, 1u, 1u}, 0u, {false, false, false}, false, 1u};
-    ShaderRecompiler::RecompileRequest request{
-        {ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(Code.data()), Code, 0, {}},
-        {64u, 0, userData, compute, std::nullopt, std::nullopt, memory},
-        device.Target(),
-        {0, 0, 0, 128}
-    };
+    ShaderRecompiler::RecompileRequest request{{ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(Code.data()), Code, 0, {}},
+                                               {64u, 0, userData, compute, std::nullopt, std::nullopt, memory},
+                                               device.Target(),
+                                               {0, 0, 0, 128}};
     request.useCache = false;
     const auto what = "GCN invalid buffer format, DATA_FORMAT " + std::to_string(dataFormat) + " NUM_FORMAT " + std::to_string(numberFormat);
     const auto result = ShaderRecompiler::Recompile(request);
@@ -108,7 +104,7 @@ void Run(AgcDriver::VulkanDevice& device, const LowBlock& block, std::uint32_t d
     Require(kept == Written, what + ": buffer_store_format_xyzw left" + Words(kept) + ", expected" + Words(Written));
 }
 
-}
+}  // namespace
 
 int main() {
     try {

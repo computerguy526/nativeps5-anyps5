@@ -478,7 +478,12 @@ private:
     }
 
     [[nodiscard]] std::optional<Affine> combine(const Affine& lhs, const Affine& rhs, std::int64_t sign) const {
-        Affine sum{lhs.vertex + sign * rhs.vertex, lhs.relative + sign * rhs.relative, lhs.constant + sign * rhs.constant, lhs.dynamic || rhs.dynamic, lhs.dynamicScale, lhs.dynamicRoot};
+        Affine sum{lhs.vertex + sign * rhs.vertex,
+                   lhs.relative + sign * rhs.relative,
+                   lhs.constant + sign * rhs.constant,
+                   lhs.dynamic || rhs.dynamic,
+                   lhs.dynamicScale,
+                   lhs.dynamicRoot};
         if (rhs.dynamic && !lhs.dynamic) {
             sum.dynamicScale = sign * rhs.dynamicScale;
             sum.dynamicRoot = rhs.dynamicRoot;
@@ -500,20 +505,18 @@ private:
         if (condition->HasImmediate()) return condition->Type() == IrType::Bool && !condition->ImmediateBool();
         const auto strict = [&](std::size_t index) { return evaluate(condition->Argument(index), false); };
         switch (condition->Opcode()) {
-        case IrOpcode::LogicalOr:
-            return neverTrue(condition->Argument(0)) && neverTrue(condition->Argument(1));
-        case IrOpcode::INotEqual32: {
-            const auto lhs = strict(0);
-            const auto rhs = strict(1);
-            return lhs && rhs && lhs->Scalar() && rhs->Scalar() && lhs->constant == rhs->constant;
-        }
-        case IrOpcode::ULessThan32: {
-            const auto lhs = strict(0);
-            const auto rhs = strict(1);
-            return lhs && rhs && !lhs->dynamic && !rhs->dynamic && Lowest(*rhs) >= 0 && Lowest(*lhs) >= Highest(*rhs);
-        }
-        default:
-            return false;
+            case IrOpcode::LogicalOr: return neverTrue(condition->Argument(0)) && neverTrue(condition->Argument(1));
+            case IrOpcode::INotEqual32: {
+                const auto lhs = strict(0);
+                const auto rhs = strict(1);
+                return lhs && rhs && lhs->Scalar() && rhs->Scalar() && lhs->constant == rhs->constant;
+            }
+            case IrOpcode::ULessThan32: {
+                const auto lhs = strict(0);
+                const auto rhs = strict(1);
+                return lhs && rhs && !lhs->dynamic && !rhs->dynamic && Lowest(*rhs) >= 0 && Lowest(*lhs) >= Highest(*rhs);
+            }
+            default: return false;
         }
     }
 
@@ -576,7 +579,8 @@ private:
         case IrOpcode::TessellationBase:
             return IsBase(value, TessellationBaseKind::RelativeIndex) ? std::optional(Affine{0, 1, 0}) : std::nullopt;
         case IrOpcode::GetBuiltin:
-            if (vertexCount == 0 || laneVertex || !IsImmediate(value->Argument(0), static_cast<std::uint32_t>(StageInputKind::InvocationId))) return std::nullopt;
+            if (vertexCount == 0 || laneVertex || !IsImmediate(value->Argument(0), static_cast<std::uint32_t>(StageInputKind::InvocationId)))
+                return std::nullopt;
             return vertexCount == 1 ? Affine{} : Affine{1, 0, 0};
         case IrOpcode::LaneId:
             return laneVertex ? std::optional(Affine{1, 0, 0}) : std::nullopt;
@@ -600,7 +604,9 @@ private:
             const auto rhs = evaluate(pair->Argument(1), dynamic);
             if (!lhs || !rhs) return std::nullopt;
             if (IsImmediate(value->Argument(1), 0u)) return combine(*lhs, *rhs, 1);
-            if (IsImmediate(value->Argument(1), 1u) && !lhs->dynamic && !rhs->dynamic && Lowest(*lhs) >= 0 && Lowest(*rhs) >= 0 && Highest(*lhs) + Highest(*rhs) <= AddressLimit) return Affine{};
+            if (IsImmediate(value->Argument(1), 1u) && !lhs->dynamic && !rhs->dynamic && Lowest(*lhs) >= 0 && Lowest(*rhs) >= 0 &&
+                Highest(*lhs) + Highest(*rhs) <= AddressLimit)
+                return Affine{};
             return std::nullopt;
         }
         case IrOpcode::IMul32: {
@@ -627,7 +633,8 @@ private:
             const auto lhs = argument(0);
             const auto shift = scalar(1);
             if (!lhs || !shift || *shift < 0 || *shift >= 32) return std::nullopt;
-            if (lhs->Scalar()) return Affine{0, 0, static_cast<std::int64_t>(static_cast<std::int32_t>(static_cast<std::uint32_t>(lhs->constant)) >> *shift) & AddressLimit};
+            if (lhs->Scalar())
+                return Affine{0, 0, static_cast<std::int64_t>(static_cast<std::int32_t>(static_cast<std::uint32_t>(lhs->constant)) >> *shift) & AddressLimit};
             if (lhs->dynamic || Lowest(*lhs) < 0 || Highest(*lhs) >= (1ll << 31)) return std::nullopt;
             return shiftRight(*lhs, *shift);
         }
@@ -1159,7 +1166,8 @@ private:
                 break;
             case TessellationAttribute::ControlShared:
                 if (access.write) {
-                    if ((address.vertex != sharedStride && (outputs != 1 || address.vertex != 0)) || address.constant < 0 || end > sharedStride) Fail("the merged hull program writes LDS outside its own control point's record", access.pc);
+                    if ((address.vertex != sharedStride && (outputs != 1 || address.vertex != 0)) || address.constant < 0 || end > sharedStride)
+                        Fail("the merged hull program writes LDS outside its own control point's record", access.pc);
                 } else if ((address.vertex != 0 && address.vertex != sharedStride) || address.constant < 0 || end + address.vertex * (outputs - 1) > inputs * sharedStride) {
                     Fail("the merged hull program reads LDS outside its patch's control point records", access.pc);
                 }

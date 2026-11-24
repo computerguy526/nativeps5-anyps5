@@ -140,29 +140,27 @@ struct Hull {
         static_cast<void>(builder.Emit(IrOpcode::ReferenceU32, IrType::Void, {&loaded}));
     }
 
-    IrValue& addWithCarry(IrValue& lhs, IrValue& rhs) {
-        return builder.Emit(IrOpcode::IAddCarry32, IrType::U32x2, {&lhs, &rhs});
-    }
+    IrValue& addWithCarry(IrValue& lhs, IrValue& rhs) { return builder.Emit(IrOpcode::IAddCarry32, IrType::U32x2, {&lhs, &rhs}); }
 
-    IrValue& sum(IrValue& pair) {
-        return builder.Emit(IrOpcode::CompositeExtractU32x2, IrType::U32, {&pair, &builder.Constant(0u)});
-    }
+    IrValue& sum(IrValue& pair) { return builder.Emit(IrOpcode::CompositeExtractU32x2, IrType::U32, {&pair, &builder.Constant(0u)}); }
 
     IrValue& carry(IrValue& pair) {
-        return builder.Emit(IrOpcode::INotEqual32, IrType::Bool, {&builder.Emit(IrOpcode::CompositeExtractU32x2, IrType::U32, {&pair, &builder.Constant(1u)}), &builder.Constant(0u)});
+        return builder.Emit(IrOpcode::INotEqual32, IrType::Bool,
+                            {&builder.Emit(IrOpcode::CompositeExtractU32x2, IrType::U32, {&pair, &builder.Constant(1u)}), &builder.Constant(0u)});
     }
 
-    IrValue& carryIn(IrValue& set) {
-        return builder.Emit(IrOpcode::SelectU32, IrType::U32, {&set, &builder.Constant(1u), &builder.Constant(0u)});
-    }
+    IrValue& carryIn(IrValue& set) { return builder.Emit(IrOpcode::SelectU32, IrType::U32, {&set, &builder.Constant(1u), &builder.Constant(0u)}); }
 
     void writeFactor(IrValue& offset) {
         auto& base = builder.Emit(IrOpcode::TessellationBase, IrType::U32, {&builder.Constant(static_cast<std::uint32_t>(TessellationBaseKind::Factor))});
-        static_cast<void>(builder.Emit(IrOpcode::StoreBufferU32, IrType::Void, {&ringResource(), &builder.Constant(0u), &offset, &base, &builder.Constant(1u), &builder.ConstantBool(true)}, MemoryFlags{RingMemory, RingWritePc}));
+        static_cast<void>(builder.Emit(IrOpcode::StoreBufferU32, IrType::Void,
+                                       {&ringResource(), &builder.Constant(0u), &offset, &base, &builder.Constant(1u), &builder.ConstantBool(true)},
+                                       MemoryFlags{RingMemory, RingWritePc}));
     }
 
     IrValue& field(IrValue& source, std::uint32_t offset, std::uint32_t count, bool sign = false) {
-        return builder.Emit(sign ? IrOpcode::BitFieldSExtract : IrOpcode::BitFieldUExtract, IrType::U32, {&source, &builder.Constant(offset), &builder.Constant(count)});
+        return builder.Emit(sign ? IrOpcode::BitFieldSExtract : IrOpcode::BitFieldUExtract, IrType::U32,
+                            {&source, &builder.Constant(offset), &builder.Constant(count)});
     }
 
     IrValue& packed() {
@@ -1010,7 +1008,9 @@ int main() {
     passed &= run("a ring address summed by an add with carry-out lowers like a plain add", [] {
         Hull hull;
         hull.writeRing(hull.ownControlPoint(0u));
-        auto& pair = hull.addWithCarry(hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(ControlPatchStride)), hull.builder.IAdd(hull.builder.IMul(hull.invocation(), hull.builder.Constant(ControlStride)), hull.builder.Constant(16u)));
+        auto& pair =
+            hull.addWithCarry(hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(ControlPatchStride)),
+                              hull.builder.IAdd(hull.builder.IMul(hull.invocation(), hull.builder.Constant(ControlStride)), hull.builder.Constant(16u)));
         hull.writeRing(hull.sum(pair));
         return WritesOwnFields(hull, 16u);
     });
@@ -1066,7 +1066,9 @@ int main() {
         auto& point = hull.field(packed, 8u, 5u);
         auto& patch = hull.field(packed, 0u, 8u);
         for (std::uint32_t factor = 0; factor < 6u; ++factor) {
-            auto& scaled = hull.builder.ShiftRightLogical(hull.builder.IAdd(hull.builder.ShiftLeftLogical(point, hull.builder.Constant(4u)), hull.builder.Constant(16u * factor)), hull.builder.Constant(2u));
+            auto& scaled = hull.builder.ShiftRightLogical(
+                hull.builder.IAdd(hull.builder.ShiftLeftLogical(point, hull.builder.Constant(4u)), hull.builder.Constant(16u * factor)),
+                hull.builder.Constant(2u));
             hull.writeFactor(hull.builder.IAdd(hull.builder.IMul(hull.field(patch, 0u, 24u), hull.field(hull.builder.Constant(24u), 0u, 24u)), scaled));
         }
         auto tessellation = Tessellation;
@@ -1081,7 +1083,8 @@ int main() {
         Hull hull;
         auto& record = hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(16u));
         auto& own = hull.builder.IAdd(record, hull.builder.IMul(hull.invocation(), hull.builder.Constant(16u)));
-        static_cast<void>(hull.builder.Emit(IrOpcode::WriteSharedU32, IrType::Void, {&own, &hull.builder.Constant(7u), &hull.builder.ConstantBool(true)}, MemoryFlags{0u, RingWritePc}));
+        static_cast<void>(hull.builder.Emit(IrOpcode::WriteSharedU32, IrType::Void, {&own, &hull.builder.Constant(7u), &hull.builder.ConstantBool(true)},
+                                            MemoryFlags{0u, RingWritePc}));
         static_cast<void>(hull.read(hull.builder.IAdd(hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(16u)), hull.builder.Constant(4u))));
         const ShaderTessellationInputInfo merged{.inputControlPoints = 1u, .outputControlPoints = 1u, .patchesPerGroup = 1u, .mergedHull = true};
         const TessellationTargetLimits limits{32u, 128u, 128u, 120u, 4096u, 128u, 128u};
@@ -1096,7 +1099,8 @@ int main() {
 
     passed &= run("quad factors at an address that adds the invocation are refused when the hull program has several control points", [] {
         Hull hull;
-        hull.writeFactor(hull.builder.IAdd(hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(24u)), hull.builder.IMul(hull.invocation(), hull.builder.Constant(4u))));
+        hull.writeFactor(hull.builder.IAdd(hull.builder.IMul(hull.relativePatch(), hull.builder.Constant(24u)),
+                                           hull.builder.IMul(hull.invocation(), hull.builder.Constant(4u))));
         auto tessellation = Tessellation;
         tessellation.domain = 2u;
         const auto outcome = Lower(hull.program, tessellation);
@@ -1114,7 +1118,8 @@ int main() {
     passed &= run("a ring address from an arithmetic shift of a value below the sign bit lowers like a logical shift", [] {
         Hull hull;
         hull.writeRing(hull.ownControlPoint(0u));
-        auto& shifted = hull.builder.Emit(IrOpcode::ShiftRightArithmetic32, IrType::U32, {&hull.builder.ShiftLeftLogical(hull.ownControlPoint(8u), hull.builder.Constant(4u)), &hull.builder.Constant(4u)});
+        auto& shifted = hull.builder.Emit(IrOpcode::ShiftRightArithmetic32, IrType::U32,
+                                          {&hull.builder.ShiftLeftLogical(hull.ownControlPoint(8u), hull.builder.Constant(4u)), &hull.builder.Constant(4u)});
         auto& field = hull.builder.Emit(IrOpcode::ShiftRightArithmetic32, IrType::U32, {&hull.builder.Constant(0x40u), &hull.builder.Constant(4u)});
         hull.writeRing(hull.builder.IAdd(shifted, field));
         return WritesOwnFields(hull, 12u);
@@ -1123,7 +1128,8 @@ int main() {
     passed &= run("an arithmetic shift of a value that can reach the sign bit is refused", [] {
         Hull hull;
         hull.writeRing(hull.ownControlPoint(0u));
-        auto& wide = hull.builder.Emit(IrOpcode::ShiftRightArithmetic32, IrType::U32, {&hull.builder.IMul(hull.invocation(), hull.builder.Constant(0x30000000u)), &hull.builder.Constant(4u)});
+        auto& wide = hull.builder.Emit(IrOpcode::ShiftRightArithmetic32, IrType::U32,
+                                       {&hull.builder.IMul(hull.invocation(), hull.builder.Constant(0x30000000u)), &hull.builder.Constant(4u)});
         hull.writeRing(hull.builder.IAdd(wide, hull.ring(hull.builder.Constant(8u))));
         return RingRefusedBecause(hull.program, "not affine in the control point and relative patch");
     });

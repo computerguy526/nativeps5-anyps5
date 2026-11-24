@@ -506,7 +506,8 @@ DescriptorBindingPlan DescriptorBindingBuilder::Prepare(const IrBindingLayout& l
         const auto levels = viewLast >= baseLevel ? viewLast - baseLevel + 1u : 1u;
         const auto baseWidth = std::max(width >> baseLevel, 1u);
         const auto baseHeight = std::max(height >> baseLevel, 1u);
-        const PipelineSpecializationConstant shape{PipelineSpecialization::GatherImageShapeBase + pair.image, (levels - 1u) | ((baseWidth - 1u) << 4u) | ((baseHeight - 1u) << 18u)};
+        const PipelineSpecializationConstant shape{PipelineSpecialization::GatherImageShapeBase + pair.image,
+                                                   (levels - 1u) | ((baseWidth - 1u) << 4u) | ((baseHeight - 1u) << 18u)};
         if (std::ranges::find(plan.specialization, shape) == plan.specialization.end()) plan.specialization.push_back(shape);
     }
     std::vector<std::uint32_t> compareStates(info.images.size());
@@ -537,7 +538,8 @@ DescriptorBindingPlan DescriptorBindingBuilder::Prepare(const IrBindingLayout& l
         const auto& buffer = info.buffers[index];
         const auto fields = BufferSpecializationFields(descriptor, substitutes, index);
         const auto format = (fields.word3 >> 12u) & 0x7fu;
-        if (buffer.descriptorFormatted && format > static_cast<std::uint32_t>(IrBufferFormat::Format32_32_32_32Float)) fail("buffer specialization has an unsupported format");
+        if (buffer.descriptorFormatted && format > static_cast<std::uint32_t>(IrBufferFormat::Format32_32_32_32Float))
+            fail("buffer specialization has an unsupported format");
         const auto misalignment = fields.misalignment;
         auto alignment = static_cast<std::uint32_t>(buffer.typedAlignment);
         if (buffer.descriptorFormatted && format != 0u) alignment = std::max(alignment, std::min(GetFormatInfo(static_cast<IrBufferFormat>(format)).byteSize, 4u));

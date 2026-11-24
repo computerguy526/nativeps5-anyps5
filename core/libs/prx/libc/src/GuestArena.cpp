@@ -112,7 +112,8 @@ public:
 
     bool InsideSealedRegion(std::uintptr_t address) const {
         if (address >= SystemReservedStart && address < SystemReservedEnd) return false;
-        return std::any_of(_sealedRegions.begin(), _sealedRegions.end(), [&](const auto& region) { return address >= region.first && address < region.second; });
+        return std::any_of(_sealedRegions.begin(), _sealedRegions.end(),
+                           [&](const auto& region) { return address >= region.first && address < region.second; });
     }
 
     std::uintptr_t HighestFreeLocked(std::size_t bytes, std::size_t alignment, std::uintptr_t floor) const {

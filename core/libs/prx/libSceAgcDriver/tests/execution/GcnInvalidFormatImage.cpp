@@ -32,7 +32,7 @@ alignas(256) constexpr std::array<std::uint32_t, 9> Code{
 };
 
 class LowBlock {
-public:
+  public:
     LowBlock() : block(static_cast<std::uint32_t*>(GuestArena::GuestArenaAllocate_nid_postfix(BlockBytes, BlockBytes))) {
         Require(block != nullptr, "GCN invalid format image: cannot allocate the block in the guest arena");
         GuestArena::GuestArenaCommit_nid_postfix(block, BlockBytes, 0x04u, BlockBytes);
@@ -50,7 +50,7 @@ public:
     bool Addressable() const { return Address() + BlockBytes <= GcnAddressLimit; }
     std::uint32_t* Words(std::uint32_t offset) const { return block + offset / 4u; }
 
-private:
+  private:
     std::uint32_t* block = nullptr;
 };
 
@@ -75,12 +75,10 @@ void Dispatch(AgcDriver::VulkanDevice& device, const LowBlock& block, const std:
     const std::span<const std::uint32_t> code(Code);
     const std::array<ShaderRecompiler::MemoryRegion, 1> memory{{reinterpret_cast<std::uintptr_t>(code.data()), std::as_bytes(code)}};
     const ShaderRecompiler::ShaderComputeStageInfo compute{{Threads, 1, 1}, 0u, {false, false, false}, false, 1};
-    ShaderRecompiler::RecompileRequest request{
-        {ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(code.data()), code, 0, {}},
-        {64, 0, userData, compute, std::nullopt, std::nullopt, memory},
-        device.Target(),
-        {0, 0, 0, 128}
-    };
+    ShaderRecompiler::RecompileRequest request{{ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(code.data()), code, 0, {}},
+                                               {64, 0, userData, compute, std::nullopt, std::nullopt, memory},
+                                               device.Target(),
+                                               {0, 0, 0, 128}};
     request.useCache = false;
     const auto result = ShaderRecompiler::Recompile(request);
     device.Dispatch(result, 1, 1, 1, {}, reinterpret_cast<std::uintptr_t>(code.data()));
@@ -93,7 +91,8 @@ void ExpectZeros(AgcDriver::VulkanDevice& device, const LowBlock& block, const s
     AgcDriver::GuestMemory::Read(reinterpret_cast<std::uintptr_t>(block.Words(OutputOffset)), std::as_writable_bytes(std::span(stored)), 4);
     for (std::uint32_t word = 0; word < stored.size(); ++word) {
         char text[192];
-        std::snprintf(text, sizeof(text), "GCN invalid format image: %s, thread %u component %u read 0x%08x, an unbound resource reads 0", what.c_str(), word / 4u, word % 4u, stored[word]);
+        std::snprintf(text, sizeof(text), "GCN invalid format image: %s, thread %u component %u read 0x%08x, an unbound resource reads 0", what.c_str(),
+                      word / 4u, word % 4u, stored[word]);
         Require(stored[word] == 0u, text);
     }
 }
@@ -102,13 +101,14 @@ void ExpectRefused(AgcDriver::VulkanDevice& device, const LowBlock& block, const
     try {
         Dispatch(device, block, image);
     } catch (const std::exception& error) {
-        Require(std::string(error.what()).find("runtime image descriptor is invalid") != std::string::npos, "GCN invalid format image: " + what + " failed with another error: " + error.what());
+        Require(std::string(error.what()).find("runtime image descriptor is invalid") != std::string::npos,
+                "GCN invalid format image: " + what + " failed with another error: " + error.what());
         return;
     }
     throw std::runtime_error("GCN invalid format image: " + what + " was accepted");
 }
 
-}
+}  // namespace
 
 int main() {
     try {

@@ -15,7 +15,6 @@ inline std::uint64_t ConstBufferBase(std::uint64_t word0, std::uint64_t word1) {
     const auto high = static_cast<std::uint32_t>(word1) & (GcnGuestShaders() ? GcnBufferWord1Mask : 0xffffffffu);
     return ((static_cast<std::uint64_t>(high) << 32u) | static_cast<std::uint32_t>(word0)) & AddressMask;
 }
-
 }
 
 #endif

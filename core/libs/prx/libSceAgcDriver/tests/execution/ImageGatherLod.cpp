@@ -21,7 +21,7 @@ struct VulkanDeviceTestAccess {
     static bool ImageViewMinLod(const VulkanDevice& device) { return device.graphicsContext().imageViewMinLod; }
 };
 
-}
+}  // namespace AgcDriver
 
 namespace {
 
@@ -49,15 +49,42 @@ alignas(256) std::array<std::uint32_t, Threads * 4> Output{};
 alignas(4096) std::array<std::uint8_t, 65536> Texels{};
 
 alignas(256) constexpr std::array<std::uint32_t, 10> Gather2DLod{
-    0x34020084, 0xe0381000, 0x80000201, 0xbf8c3f70, 0xf1100108, 0x00820602, 0xbf8c3f70, 0xe0781000,
-    0x80010601, 0xbf810000,
+    0x34020084, 0xe0381000, 0x80000201, 0xbf8c3f70, 0xf1100108, 0x00820602, 0xbf8c3f70, 0xe0781000, 0x80010601, 0xbf810000,
 };
 
 constexpr std::array<float, Threads> Lods{
-    0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 0.49f, 0.5f,
-    0.51f, 1.49f, 1.5f, 2.5f, -0.7f, -3.0f, 4294967296.0f, std::numeric_limits<float>::infinity(),
-    std::numeric_limits<float>::quiet_NaN(), 1.25f, 2.75f, 3.2f, 0.25f, 1.75f, -0.4f, 2.0f,
-    3.5f, 0.75f, 1.0f, 2.25f, 0.0f, 3.0f, 1.5f, 2.6f,
+    0.0f,
+    1.0f,
+    2.0f,
+    3.0f,
+    4.0f,
+    6.0f,
+    0.49f,
+    0.5f,
+    0.51f,
+    1.49f,
+    1.5f,
+    2.5f,
+    -0.7f,
+    -3.0f,
+    4294967296.0f,
+    std::numeric_limits<float>::infinity(),
+    std::numeric_limits<float>::quiet_NaN(),
+    1.25f,
+    2.75f,
+    3.2f,
+    0.25f,
+    1.75f,
+    -0.4f,
+    2.0f,
+    3.5f,
+    0.75f,
+    1.0f,
+    2.25f,
+    0.0f,
+    3.0f,
+    1.5f,
+    2.6f,
 };
 
 struct Variant {
@@ -101,9 +128,7 @@ std::array<std::uint32_t, 4> SamplerDescriptor(const Variant& variant) {
     };
 }
 
-std::uint8_t Red(std::uint32_t level, std::uint32_t x, std::uint32_t y) {
-    return static_cast<std::uint8_t>(level * 61u + x * 13u + y * 7u + 3u);
-}
+std::uint8_t Red(std::uint32_t level, std::uint32_t x, std::uint32_t y) { return static_cast<std::uint8_t>(level * 61u + x * 13u + y * 7u + 3u); }
 
 void FillTexels() {
     Texels.fill(0);
@@ -157,7 +182,9 @@ std::uint32_t Level(float lod, const Variant& variant) {
     if (variant.mipFilter == MipNone) return std::min(variant.textureMinLodRaw / 256u, Levels - 1u);
     const auto clamp = [](float value, float low, float high) { return std::isnan(value) ? low : std::min(std::max(value, low), high); };
     const float biased = lod + static_cast<float>(variant.biasRaw) / 256.0f;
-    const float sampled = std::min(std::isnan(biased) ? static_cast<float>(variant.minLodRaw) / 256.0f : std::max(biased, static_cast<float>(variant.minLodRaw) / 256.0f), static_cast<float>(variant.maxLodRaw) / 256.0f);
+    const float sampled =
+        std::min(std::isnan(biased) ? static_cast<float>(variant.minLodRaw) / 256.0f : std::max(biased, static_cast<float>(variant.minLodRaw) / 256.0f),
+                 static_cast<float>(variant.maxLodRaw) / 256.0f);
     const float limited = clamp(std::max(sampled, static_cast<float>(variant.textureMinLodRaw) / 256.0f), 0.0f, static_cast<float>(Levels - 1u));
     return static_cast<std::uint32_t>(std::clamp(std::ceil(limited + 0.5f) - 1.0f, 0.0f, static_cast<float>(Levels - 1u)));
 }
@@ -171,7 +198,8 @@ std::array<std::uint32_t, 4> Expected(std::uint32_t tid, const Variant& variant)
     const int top = static_cast<int>(std::floor(v * static_cast<float>(extent) - 0.5f));
     const auto texel = [&](int x, int y) {
         if (Fallback(variant) && (x < 0 || y < 0 || x >= extent || y >= extent)) return 0u;
-        return static_cast<std::uint32_t>(Red(level, static_cast<std::uint32_t>(Address(x, extent, variant.clampX)), static_cast<std::uint32_t>(Address(y, extent, variant.clampY))));
+        return static_cast<std::uint32_t>(
+            Red(level, static_cast<std::uint32_t>(Address(x, extent, variant.clampX)), static_cast<std::uint32_t>(Address(y, extent, variant.clampY))));
     };
     return {texel(left, top + 1), texel(left + 1, top + 1), texel(left + 1, top), texel(left, top)};
 }
@@ -189,12 +217,10 @@ ShaderRecompiler::RecompileResult Compile(AgcDriver::VulkanDevice& device, const
     const std::span<const std::uint32_t> code(Gather2DLod);
     const std::array<ShaderRecompiler::MemoryRegion, 1> memory{{{reinterpret_cast<std::uintptr_t>(code.data()), std::as_bytes(code)}}};
     const ShaderRecompiler::ShaderComputeStageInfo compute{{Threads, 1, 1}, 0u, {false, false, false}, false, 1};
-    ShaderRecompiler::RecompileRequest request{
-        {ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(code.data()), code, 0, {}},
-        {32, 0, userData, compute, std::nullopt, std::nullopt, memory},
-        device.Target(),
-        {0, 0, 0, 128}
-    };
+    ShaderRecompiler::RecompileRequest request{{ShaderStage::Compute, reinterpret_cast<std::uintptr_t>(code.data()), code, 0, {}},
+                                               {32, 0, userData, compute, std::nullopt, std::nullopt, memory},
+                                               device.Target(),
+                                               {0, 0, 0, 128}};
     request.useCache = false;
     return ShaderRecompiler::Recompile(request);
 }
@@ -211,15 +237,19 @@ void Run(AgcDriver::VulkanDevice& device, const Variant& variant) {
             std::uint32_t actual = word;
             if (variant.format == Format8888UNorm) {
                 const float scaled = std::bit_cast<float>(word) * 255.0f;
-                Require(std::fabs(scaled - std::round(scaled)) < 1e-3f, std::string(variant.name) + ": thread " + std::to_string(tid) + " component " + std::to_string(component) + " is " + std::to_string(scaled) + "/255, not a whole step");
+                Require(std::fabs(scaled - std::round(scaled)) < 1e-3f, std::string(variant.name) + ": thread " + std::to_string(tid) + " component " +
+                                                                            std::to_string(component) + " is " + std::to_string(scaled) +
+                                                                            "/255, not a whole step");
                 actual = static_cast<std::uint32_t>(std::lround(scaled));
             }
-            Require(actual == expected[component], std::string(variant.name) + ": thread " + std::to_string(tid) + " (LOD " + std::to_string(Lods[tid]) + ", level " + std::to_string(Level(Lods[tid], variant)) + ") component " + std::to_string(component) + " is " + std::to_string(actual) + ", expected " + std::to_string(expected[component]));
+            Require(actual == expected[component], std::string(variant.name) + ": thread " + std::to_string(tid) + " (LOD " + std::to_string(Lods[tid]) +
+                                                       ", level " + std::to_string(Level(Lods[tid], variant)) + ") component " + std::to_string(component) +
+                                                       " is " + std::to_string(actual) + ", expected " + std::to_string(expected[component]));
         }
     }
 }
 
-}
+}  // namespace
 
 int main() {
     try {
