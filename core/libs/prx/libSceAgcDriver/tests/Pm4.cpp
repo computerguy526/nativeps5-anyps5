@@ -358,7 +358,9 @@ void testIndexedDraw() {
     state.userConfig[0x24a] = 0;
     expectFailure([&] { AgcDriver::Pm4::Validate(packet, 0x20); }, "compute queue");
     check(AgcDriver::Pm4::ResolveDraw(makePacket(0x35, {3, 2, 4, 0}), state).indexCount == 3, "indexed draw above MAX_SIZE was not clamped");
-    check(AgcDriver::Pm4::ResolveDraw(makePacket(0x27, {2, static_cast<std::uint32_t>(address), static_cast<std::uint32_t>(address >> 32u), 4, 0}), state).indexCount == 2, "explicit indexed draw above MAX_SIZE was not clamped");
+    check(AgcDriver::Pm4::ResolveDraw(makePacket(0x27, {2, static_cast<std::uint32_t>(address), static_cast<std::uint32_t>(address >> 32u), 4, 0}), state)
+                  .indexCount == 2,
+          "explicit indexed draw above MAX_SIZE was not clamped");
     expectFailure([] { AgcDriver::Pm4::Validate(makePacket(0x35, {4, 0, 4, 1}), 0); }, "draw flags");
     expectFailure([] { AgcDriver::Pm4::Validate(makePacket(0x35, {4, 0, 4}), 0); }, "packet size");
     state.indexType = 3;
