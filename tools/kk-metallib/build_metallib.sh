@@ -41,7 +41,8 @@ build_one() {
   echo "built $key"
 }
 export -f build_one
-n=$(ls "$src"/*.metal 2>/dev/null | wc -l | tr -d ' ')
+# find/-print0 (not a glob): a cache with >~8000 collected texts overflows ARG_MAX on `ls "$src"/*.metal` (exit 126, no output)
+n=$(find "$src" -maxdepth 1 -name '*.metal' | wc -l | tr -d ' ')
 echo "building $n libraries with $jobs jobs"
-ls "$src"/*.metal | xargs -P "$jobs" -I{} bash -c 'build_one "$1" "$2"' _ {} "$out"
-echo "done: $(ls "$out"/*.metallib | wc -l | tr -d ' ') metallibs in $out"
+find "$src" -maxdepth 1 -name '*.metal' -print0 | xargs -0 -P "$jobs" -I{} bash -c 'build_one "$1" "$2"' _ {} "$out"
+echo "done: $(find "$out" -maxdepth 1 -name '*.metallib' | wc -l | tr -d ' ') metallibs in $out"
