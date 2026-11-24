@@ -6,7 +6,9 @@
 # <collect-dir> is what KosmicKrisp wrote with KK_MSL_COLLECT_DIR=<dir>
 # (<key>.metal + <key>.opts). Each MSL file is compiled with Apple's Metal
 # toolchain (xcrun metal -c -> xcrun metallib) into <out-dir>/<key>.metallib.
-# The key already hashes MSL + KosmicKrisp build + macOS build + GPU, so the
+# The key already hashes MSL + KosmicKrisp build + macOS build + GPU (with KK_LIBKEY_CONTENT=1,
+# nps5 prepfast: MSL + options + macOS major + GPU, no KosmicKrisp build; this script only copies
+# the key from the file name, so it works with either), so the
 # runtime (KK_METALLIB_DIR=<out-dir>) only loads libraries made for this
 # machine/OS/driver. MANIFEST.txt records the toolchain used. Re-running skips
 # libraries that are already built. If the Metal toolchain is missing:
