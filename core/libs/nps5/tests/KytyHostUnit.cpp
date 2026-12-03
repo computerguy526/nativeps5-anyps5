@@ -122,9 +122,18 @@ int main() {
     // Touch through the pad state (ABI 1.2 KytyGpuPadState.touch): both fingers with their positions and active flags.
     {
         unsigned char touched[28] = {};
-        const auto put16 = [&](int at, std::uint16_t v) { touched[at] = static_cast<unsigned char>(v); touched[at + 1] = static_cast<unsigned char>(v >> 8); };
-        put16(12, 1900); put16(14, 1070); touched[16] = 7; touched[17] = 1;  // touch[0]: x, y, id, active
-        put16(20, 10); put16(22, 20); touched[24] = 8; touched[25] = 0;      // touch[1]: inactive
+        const auto put16 = [&](int at, std::uint16_t v) {
+            touched[at] = static_cast<unsigned char>(v);
+            touched[at + 1] = static_cast<unsigned char>(v >> 8);
+        };
+        put16(12, 1900);
+        put16(14, 1070);
+        touched[16] = 7;
+        touched[17] = 1;  // touch[0]: x, y, id, active
+        put16(20, 10);
+        put16(22, 20);
+        touched[24] = 8;
+        touched[25] = 0;  // touch[1]: inactive
         Nps5KytyHostPublishPad(0, touched);
         CHECK(g_lastInput.touch[0].active && g_lastInput.touch[0].x == 1900 && g_lastInput.touch[0].y == 1070 && g_lastInput.touch[0].id == 7);
         CHECK(!g_lastInput.touch[1].active);
@@ -161,8 +170,8 @@ int main() {
             }
         }
         const int moving = last - first + 1;
-        const bool ok = started && first >= 0 && log[first].x == 300 && log[first].y == 540 && log[last].x == 1600 && log[last].y == 500 &&
-                        monotonic && lifted == last + 1 && moving >= 5 && moving <= 20 && buttons == 0 && !g_lastInput.touch[0].active;
+        const bool ok = started && first >= 0 && log[first].x == 300 && log[first].y == 540 && log[last].x == 1600 && log[last].y == 500 && monotonic &&
+                        lifted == last + 1 && moving >= 5 && moving <= 20 && buttons == 0 && !g_lastInput.touch[0].active;
         if (!ok) std::fprintf(stderr, "swipe: started=%d first=%d last=%d lifted=%d moving=%d monotonic=%d\n", started, first, last, lifted, moving, monotonic);
         Nps5KytyHostRequestExit(5);
         _exit(ok ? 0 : 1);

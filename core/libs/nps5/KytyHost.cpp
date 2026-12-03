@@ -204,8 +204,8 @@ void RunScript(std::vector<Pad::VirtualPadEvent> script) try {
                 state.touch[1] = {};
                 state.touch[0] = {true, event.swipeX0, event.swipeY0, 0};
                 if (log)
-                    std::fprintf(stderr, "[pad] kyty-host script: swipe %u,%u -> %u,%u over %u ms (t=%llums)\n", event.swipeX0, event.swipeY0, event.swipeX1, event.swipeY1,
-                        event.swipeMs, static_cast<unsigned long long>(elapsedMs));
+                    std::fprintf(stderr, "[pad] kyty-host script: swipe %u,%u -> %u,%u over %u ms (t=%llums)\n", event.swipeX0, event.swipeY0, event.swipeX1,
+                                 event.swipeY1, event.swipeMs, static_cast<unsigned long long>(elapsedMs));
                 changed = true;
                 ++next;
                 continue;
