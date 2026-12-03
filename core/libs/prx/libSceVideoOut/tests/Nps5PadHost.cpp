@@ -187,6 +187,28 @@ void ScriptParser() {
     Require(events[4].when == 320 && events[4].value == 0);
     Require(events[5].byFrame && events[5].when == 10 && events[5].index == 15);
     for (const char* bad : {"x", "10:", "10:+nothing", "10:lx=2", "10:frob", "-5:+a", "10:tap=zzz"}) Require(!Pad::ParseVirtualPadScript(bad, events, error));
+
+    // swipe=<x0>,<y0>-><x1>,<y1>[/<ms>] in touch-pad units (1920x1080), default 300 ms.
+    Require(Pad::ParseVirtualPadScript("4000:swipe=300,540->1600,540/400; f90:swipe= 960,1000 -> 960,80", events, error));
+    Require(events.size() == 2);
+    Require(!events[0].byFrame && events[0].when == 4000 && events[0].isSwipe && !events[0].isAxis && events[0].swipeX0 == 300 &&
+            events[0].swipeY0 == 540 && events[0].swipeX1 == 1600 && events[0].swipeY1 == 540 && events[0].swipeMs == 400);
+    Require(events[1].byFrame && events[1].when == 90 && events[1].isSwipe && events[1].swipeX0 == 960 && events[1].swipeY0 == 1000 &&
+            events[1].swipeY1 == 80 && events[1].swipeMs == Pad::kVirtualSwipeDefaultMs);
+    std::uint16_t x = 0, y = 0;
+    Pad::SwipePointAt(events[0], 0, x, y);
+    Require(x == 300 && y == 540);
+    Pad::SwipePointAt(events[0], 200, x, y);
+    Require(x == 950 && y == 540);
+    Pad::SwipePointAt(events[0], 5000, x, y);  // held at the end point
+    Require(x == 1600 && y == 540);
+    Pad::SwipePointAt(events[1], 150, x, y);
+    Require(x == 960 && y == 540);
+    for (const char* bad : {"10:swipe=", "10:swipe=1,2", "10:swipe=1,2->3", "10:swipe=1920,0->0,0", "10:swipe=0,1080->0,0", "10:swipe=0,0->1,1/0",
+                            "10:swipe=0,0->1,1/10001", "10:swipe=0,0->1,1/x", "10:swipe=a,0->1,1", "10:swipe=0,0=>1,1"}) {
+        Require(!Pad::ParseVirtualPadScript(bad, events, error));
+        Require(error.find("swipe") != std::string::npos || error.find("unknown") != std::string::npos);
+    }
 }
 
 bool Throws(const std::string& json) {

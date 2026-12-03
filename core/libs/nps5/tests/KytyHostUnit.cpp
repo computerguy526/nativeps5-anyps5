@@ -38,7 +38,15 @@ int APS5_VABI EqueueDeleteEvent_nid_postfix(KernelEqueue, uintptr_t, int16_t) { 
 PadInputState g_lastInput;
 int g_lastPort = -1;
 std::mutex g_lastMutex;
-void PadPublishInputForPort_nid_postfix(int port, const PadInputState& in) { maybeThrow(); ++g_published; std::lock_guard lock(g_lastMutex); g_lastInput = in; g_lastPort = port; }
+std::vector<PadTouchPoint> g_touchLog;  // finger 0 of every published state
+void PadPublishInputForPort_nid_postfix(int port, const PadInputState& in) {
+    maybeThrow();
+    ++g_published;
+    std::lock_guard lock(g_lastMutex);
+    g_lastInput = in;
+    g_lastPort = port;
+    g_touchLog.push_back(in.touch[0]);
+}
 void LibcRequestExit_nid_postfix(int code) { maybeThrow(); g_exit = code; }
 
 int Nps5KytyHostAddGpuEvent(std::int64_t equeue, std::uint32_t kind, std::int64_t ident, void* udata);
@@ -111,6 +119,57 @@ int main() {
         stop = true;
         motionWriter.join();
     }
+    // Touch through the pad state (ABI 1.2 KytyGpuPadState.touch): both fingers with their positions and active flags.
+    {
+        unsigned char touched[28] = {};
+        const auto put16 = [&](int at, std::uint16_t v) { touched[at] = static_cast<unsigned char>(v); touched[at + 1] = static_cast<unsigned char>(v >> 8); };
+        put16(12, 1900); put16(14, 1070); touched[16] = 7; touched[17] = 1;  // touch[0]: x, y, id, active
+        put16(20, 10); put16(22, 20); touched[24] = 8; touched[25] = 0;      // touch[1]: inactive
+        Nps5KytyHostPublishPad(0, touched);
+        CHECK(g_lastInput.touch[0].active && g_lastInput.touch[0].x == 1900 && g_lastInput.touch[0].y == 1070 && g_lastInput.touch[0].id == 7);
+        CHECK(!g_lastInput.touch[1].active);
+    }
+
+    // Scripted swipe (before any RequestExit in this process: it stops script threads for good): finger 0 touches down at the start point, moves monotonically to the end point (at most about one
+    // sample per 16 ms), then lifts; no touch-pad click.
+    std::fflush(nullptr);
+    pid_t child = fork();
+    if (child == 0) {
+        {
+            std::lock_guard lock(g_lastMutex);
+            g_touchLog.clear();
+        }
+        setenv("NPS5_VPAD_SCRIPT", "10:swipe=300,540->1600,500/200", 1);
+        const bool started = Nps5KytyHostStartPadScript() == 1;
+        usleep(600 * 1000);
+        std::vector<PadTouchPoint> log;
+        std::uint32_t buttons = 0;
+        {
+            std::lock_guard lock(g_lastMutex);
+            log = g_touchLog;
+            buttons = g_lastInput.buttons;
+        }
+        int first = -1, last = -1, lifted = -1;
+        bool monotonic = true;
+        for (int i = 0; i < static_cast<int>(log.size()); ++i) {
+            if (log[i].active) {
+                if (first < 0) first = i;
+                if (last >= 0 && log[i].x < log[last].x) monotonic = false;
+                last = i;
+            } else if (first >= 0 && lifted < 0) {
+                lifted = i;
+            }
+        }
+        const int moving = last - first + 1;
+        const bool ok = started && first >= 0 && log[first].x == 300 && log[first].y == 540 && log[last].x == 1600 && log[last].y == 500 &&
+                        monotonic && lifted == last + 1 && moving >= 5 && moving <= 20 && buttons == 0 && !g_lastInput.touch[0].active;
+        if (!ok) std::fprintf(stderr, "swipe: started=%d first=%d last=%d lifted=%d moving=%d monotonic=%d\n", started, first, last, lifted, moving, monotonic);
+        Nps5KytyHostRequestExit(5);
+        _exit(ok ? 0 : 1);
+    }
+    int status = -1;
+    CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
     g_published = 1;
 
     // A failure behind the boundary stays behind it.
@@ -128,13 +187,13 @@ int main() {
     unsetenv("NPS5_VPAD_SCRIPT");
     CHECK(Nps5KytyHostStartPadScript() == 0);
     std::fflush(nullptr);
-    pid_t child = fork();
+    child = fork();
     if (child == 0) {
         setenv("NPS5_VPAD_SCRIPT", "this is not a script", 1);
         const bool ok = Nps5KytyHostStartPadScript() == -1 && Nps5KytyHostStartPadScript() == -1;
         _exit(ok ? 0 : 1);
     }
-    int status = -1;
+    status = -1;
     CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
     child = fork();
     if (child == 0) {

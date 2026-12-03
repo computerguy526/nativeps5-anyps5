@@ -131,7 +131,7 @@ std::uint32_t ButtonBit(int sdlButton) {
 }
 
 void ApplyScriptEvent(PadInputState& state, const Pad::VirtualPadEvent& event) {
-    if (event.isShake) return;  // handled by RunScript (time-based motion)
+    if (event.isShake || event.isSwipe) return;  // handled by RunScript (time-based motion / touch)
     if (!event.isAxis) {
         const auto bit = ButtonBit(event.index);
         state.buttons = event.value != 0 ? (state.buttons | bit) : (state.buttons & ~bit);
@@ -163,9 +163,18 @@ void RunScript(std::vector<Pad::VirtualPadEvent> script) try {
     bool shaking = false;
     const bool motionLog = std::getenv("NPS5_PAD_LOG") != nullptr;
     std::array<std::chrono::steady_clock::time_point, 32> pressedAt{};
+    // swipe=...: finger 0 of the touch pad moves from the start to the end point; a new position is published every
+    // kSwipeStepMs (about one sample per 60 Hz frame: every published state is queued for scePadRead, so a faster
+    // stream would back up behind a title that reads one sample per frame), then the finger lifts.
+    constexpr auto kSwipeStepMs = std::chrono::milliseconds(16);
+    bool swiping = false;
+    bool swipeLifting = false;  // the end point was published: lift the finger on the next step
+    Pad::VirtualPadEvent swipe{};
+    std::chrono::steady_clock::time_point swipeStart{};
+    std::chrono::steady_clock::time_point swipePublished{};
     // A shake still playing keeps the loop going after the last event (it would otherwise never play, or leave its last
     // accelerometer/gyro sample published for good).
-    while (!g_scriptStop.load() && (next < script.size() || shaking)) {
+    while (!g_scriptStop.load() && (next < script.size() || shaking || swiping)) {
         const auto now = std::chrono::steady_clock::now();
         const auto elapsedMs = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count());
         const std::uint64_t elapsedFrames = g_flips.load() - startFrame;
@@ -182,6 +191,21 @@ void RunScript(std::vector<Pad::VirtualPadEvent> script) try {
                 shaking = true;
                 if (motionLog)
                     std::fprintf(stderr, "[pad] kyty-host script: shake %d ms (t=%llums)\n", event.value, static_cast<unsigned long long>(elapsedMs));
+                changed = true;
+                ++next;
+                continue;
+            }
+            if (event.isSwipe) {
+                swipe = event;
+                swipeStart = now;
+                swipePublished = now;
+                swiping = true;
+                swipeLifting = false;
+                state.touch[1] = {};
+                state.touch[0] = {true, event.swipeX0, event.swipeY0, 0};
+                if (log)
+                    std::fprintf(stderr, "[pad] kyty-host script: swipe %u,%u -> %u,%u over %u ms (t=%llums)\n", event.swipeX0, event.swipeY0, event.swipeX1, event.swipeY1,
+                        event.swipeMs, static_cast<unsigned long long>(elapsedMs));
                 changed = true;
                 ++next;
                 continue;
@@ -207,6 +231,19 @@ void RunScript(std::vector<Pad::VirtualPadEvent> script) try {
                 state.accel = {static_cast<float>(2.5 * g * std::sin(phase)), g, static_cast<float>(1.5 * g * std::cos(phase))};
                 state.gyro = {static_cast<float>(5.0 * std::cos(phase)), 0.0f, static_cast<float>(5.0 * std::sin(phase))};
                 changed = true;
+            }
+        }
+        if (swiping && !changed && now - swipePublished >= kSwipeStepMs) {
+            swipePublished = now;
+            changed = true;
+            if (swipeLifting) {
+                swiping = false;
+                state.touch[0] = {};
+                if (log) std::fprintf(stderr, "[pad] kyty-host script: swipe end\n");
+            } else {
+                const auto ms = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - swipeStart).count());
+                Pad::SwipePointAt(swipe, ms, state.touch[0].x, state.touch[0].y);
+                swipeLifting = ms >= swipe.swipeMs;
             }
         }
         if (changed || now - lastPublish > std::chrono::milliseconds(50)) {

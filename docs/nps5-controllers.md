@@ -103,6 +103,11 @@ all layers; a file with an error leaves the previous mapping active and logs why
 * `NPS5_VPAD_SCRIPT` attaches one SDL virtual game controller driven by a script (grammar in
   `libSceVideoOut/include/VirtualPadScript.hpp`), e.g. `f90:tap=up;f150:tap=up;f210:tap=left` (`f<N>`: N frames after the first
   update; plain numbers are milliseconds; `+btn`, `-btn`, `tap=btn`, `lx=0.5`, `rt=1`). `@path` reads the script from a file.
+  Touch pad: `swipe=<x0>,<y0>-><x1>,<y1>[/<ms>]` puts one finger down at x0,y0, moves it in a straight line to x1,y1 over
+  `<ms>` (default 300) and lifts it; touch-pad units x 0..1919, y 0..1079 (the 1920x1080 touch pad the pad library
+  reports), no click (add `tap=touchpad`). Example, a left-to-right then a bottom-to-top swipe:
+  `NPS5_VPAD_SCRIPT='4000:swipe=300,540->1600,540/400;6000:swipe=960,950->960,100/400'`. Like `shake=`, swipes play in
+  the Kyty host (`NPS5_GPU=kyty`, `Nps5KytyHostStartPadScript`) only: SDL's virtual joystick has no touch pad.
   `NPS5_VPAD_TYPE=ps5|switch|xbox` gives the virtual pad that family's vendor/product id, so family-specific handling
   (Switch Capture, trigger rumble, ...) is exercised too.
 * Host test, no hardware, no window: `cmake --build build-arm64 --target nps5_pad_host_tests` then run
