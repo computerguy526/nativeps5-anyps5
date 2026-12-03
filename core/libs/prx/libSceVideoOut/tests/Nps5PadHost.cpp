@@ -188,6 +188,10 @@ void ScriptParser() {
     Require(events[5].byFrame && events[5].when == 10 && events[5].index == 15);
     for (const char* bad : {"x", "10:", "10:+nothing", "10:lx=2", "10:frob", "-5:+a", "10:tap=zzz"}) Require(!Pad::ParseVirtualPadScript(bad, events, error));
 
+    // A comment runs to the end of its line, ';' inside it included.
+    Require(Pad::ParseVirtualPadScript("# run 2: fresh save; swipes every 2 s\n100:+cross # press; then\n200:-cross", events, error));
+    Require(events.size() == 2 && events[0].when == 100 && events[0].value == 1 && events[1].when == 200 && events[1].value == 0);
+
     // swipe=<x0>,<y0>-><x1>,<y1>[/<ms>] in touch-pad units (1920x1080), default 300 ms.
     Require(Pad::ParseVirtualPadScript("4000:swipe=300,540->1600,540/400; f90:swipe= 960,1000 -> 960,80", events, error));
     Require(events.size() == 2);

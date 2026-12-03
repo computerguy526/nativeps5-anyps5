@@ -143,8 +143,19 @@ inline bool parseSwipe(std::string_view text, VirtualPadEvent& event) {
 }  // namespace detail
 
 // Parses a script into events sorted by time (stable). Returns false and an explanation on a malformed script.
-inline bool ParseVirtualPadScript(std::string_view script, std::vector<VirtualPadEvent>& events, std::string& error) {
+inline bool ParseVirtualPadScript(std::string_view scriptText, std::vector<VirtualPadEvent>& events, std::string& error) {
     events.clear();
+    // '#' starts a comment that runs to the end of its line (a ';' inside it separates nothing).
+    std::string stripped;
+    stripped.reserve(scriptText.size());
+    for (std::size_t i = 0; i < scriptText.size(); ++i) {
+        if (scriptText[i] == '#') {
+            while (i < scriptText.size() && scriptText[i] != '\n') ++i;
+            if (i == scriptText.size()) break;
+        }
+        stripped.push_back(scriptText[i]);
+    }
+    const std::string_view script = stripped;
     std::size_t start = 0;
     while (start <= script.size()) {
         const auto end = script.find_first_of(";\n", start);
