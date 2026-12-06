@@ -14,6 +14,7 @@
 #include <functional>
 #include <future>
 #include <iterator>
+#include <limits>
 #include <random>
 #include <string>
 #include <thread>
@@ -113,6 +114,25 @@ void RequirePlayed(const std::vector<float>& played, const std::vector<const std
             Require(std::fabs(played[index * data.size() + sample] - data[sample] * masterGain) <= tolerance);
         }
     }
+}
+
+void TestNonFiniteSamplesAreIgnoredInTheMix() {
+    auto data = Grain(0.01f);
+    auto expected = data;
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    const std::size_t bad[] = {3, 10, 11, 100, 101};
+    const float values[] = {nan, inf, -inf, nan, inf};
+    for (std::size_t index = 0; index < std::size(bad); index++) {
+        data[bad[index]] = values[index];
+        expected[bad[index]] = 0.0f;
+    }
+    const auto played = Play([&](AudioOut2ContextHandle context, AudioOut2PortHandle port) {
+        SetData(port, data.data());
+        Require(sceAudioOut2ContextPush(context, 1) == 0);
+    });
+    for (const float sample : played) Require(std::isfinite(sample));
+    RequirePlayed(played, {&expected});
 }
 
 void TestBuffersSetBeforeOnePushPlayInOrder() {
@@ -348,6 +368,7 @@ void TestBufferReusedAcrossPortsKeepsEachPortsGrain(bool advanced) {
 int main() {
     UnsetEnvironment(AUDIO_PAD_SPEAKER_FALLBACK_ENV);
     SetEnvironment("SDL_AUDIODRIVER", "disk");
+    TestNonFiniteSamplesAreIgnoredInTheMix();
     TestAdvanceRetainsRewrittenBuffer();
     TestAdvanceRetainsVolume();
     TestAdvanceKeepsTheGrainSetBeforeTheBufferIsCleared();

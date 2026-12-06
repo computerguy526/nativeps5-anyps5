@@ -2,6 +2,7 @@
 #include "prx/libSceAudioOut/include/InventoryExports.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
@@ -97,6 +98,9 @@ static void AccumulatePort(const AudioOut2Port& port, const void* data, float* o
         float right = 0.0f;
         for (std::uint32_t c = 0; c < port.channels; c++) {
             const float sample = in[c] * volume[c];
+            // A NaN or infinite sample from the guest is dropped: it would turn the whole mixed
+            // frame (and the context's clamp, which passes NaN) into NaN.
+            if (!std::isfinite(sample)) continue;
             if (fold.left[c] != 0.0f) left += sample * fold.left[c];
             if (fold.right[c] != 0.0f) right += sample * fold.right[c];
         }
