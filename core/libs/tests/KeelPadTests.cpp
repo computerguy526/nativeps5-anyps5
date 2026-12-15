@@ -79,6 +79,18 @@ static void Writers() {
     std::printf("2 writers, %u publishes, ticket %llu\n", 2 * per, static_cast<unsigned long long>(s.ticket));
 }
 
+// A producer whose clock read lost the race to the lock publishes an older time: a tap the guest has not read
+// stays latched (rc-review 12-15 second pass).
+static void LateClock() {
+    KeelPad::Input port;
+    PadInputState a{}, b{};
+    a.buttons = 0x1;
+    b.buttons = 0x1 | 0x2;
+    port.Publish(a, 1200);
+    port.Publish(b, 1000);  // read its clock before the first producer, published after it
+    CHECK((port.Latest(false).pressed & 0x3u) == 0x3u);
+}
+
 static void Publish(const PadInputState& state) {
     clockUs += 1000;
     PadPublishInput_nid_postfix(state);
@@ -185,6 +197,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[1], "ring")) Ring();
     else if (!std::strcmp(argv[1], "stress")) Stress();
     else if (!std::strcmp(argv[1], "writers")) Writers();
+    else if (!std::strcmp(argv[1], "lateclock")) LateClock();
     else if (!std::strcmp(argv[1], "parity")) Parity();
     else return 2;
 }

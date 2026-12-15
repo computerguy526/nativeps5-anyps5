@@ -4,6 +4,7 @@
 #include "KeelSnapshot.hpp"
 #include "prx/libScePad/include/PadState.hpp"
 #include <algorithm>
+#include <thread>
 
 namespace KeelPad {
 using std::uint32_t;
@@ -43,7 +44,11 @@ public:
     // Producers are serialized here: the window's per-frame publish and a virtual-pad script thread both
     // publish port 0 (rc-review 12-15). Readers stay lock-free.
     uint32_t Publish(const PadInputState& input, uint64_t now) {
-        while (publishing.test_and_set(std::memory_order_acquire)) {}
+        for (int spins = 0; publishing.test_and_set(std::memory_order_acquire); ++spins)
+            if (spins >= 64) std::this_thread::yield();  // a preempted holder: do not burn the core
+        // Clocks are read before the lock: never let time step back (an unsigned now - pressedAt would wrap and
+        // clear an unread tap).
+        if (now < current.timestamp) now = current.timestamp;
         const auto pressed = PublishLocked(input, now);
         publishing.clear(std::memory_order_release);
         return pressed;

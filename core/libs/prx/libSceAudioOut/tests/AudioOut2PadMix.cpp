@@ -108,7 +108,7 @@ int main() {
         mixed[2] = 2.0f;
         mixed[3] = -0.25f;
         AudioOut2FinishPadMix(mixed, 1);
-        Require(mixed[0] == 0.0f && mixed[1] == 0.0f && mixed[2] == 1.0f && mixed[3] == -0.25f, "finish: non-finite -> 0, finite clamped");
+        Require(mixed[0] == 0.0f && mixed[1] == 1.0f && mixed[2] == 1.0f && mixed[3] == -0.25f, "finish: NaN -> 0, overflow (inf) saturates, finite clamped");
     }
 
     {

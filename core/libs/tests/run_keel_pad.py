@@ -34,6 +34,8 @@ with tempfile.TemporaryDirectory(dir=here) as build:
     print("tap, ring, overflow, parity passed")
     print(run("stress", "1").decode().strip())
     print(run("writers", "1").decode().strip())
+    run("lateclock", "1")
+    print("late clock keeps the latch")
 
     # Mutate only the latch in an in-memory build. Require the exact tap assertion.
     source = (src / "PadState.cpp").read_text()

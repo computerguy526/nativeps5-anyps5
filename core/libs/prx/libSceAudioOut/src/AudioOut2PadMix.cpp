@@ -78,7 +78,7 @@ void AudioOut2AccumulatePadFrame(AudioOut2Route route, const float* in, std::uin
 
 void AudioOut2FinishPadMix(float* out, std::uint32_t frames) {
     const auto samples = static_cast<std::size_t>(frames) * AUDIO_OUT2_PAD_CHANNELS;
-    for (std::size_t index = 0; index < samples; index++) out[index] = std::isfinite(out[index]) ? std::clamp(out[index], -1.0f, 1.0f) : 0.0f;
+    for (std::size_t index = 0; index < samples; index++) out[index] = std::isnan(out[index]) ? 0.0f : std::clamp(out[index], -1.0f, 1.0f); // NaN -> 0; overflow (inf) saturates
 }
 
 std::array<std::uint8_t, 2> AudioOut2RumbleFromPadFrames(const float* pad, std::uint32_t frames) {

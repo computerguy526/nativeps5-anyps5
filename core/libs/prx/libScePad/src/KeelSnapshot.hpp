@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 #include <type_traits>
 
 namespace KeelPad {
@@ -17,7 +18,7 @@ inline bool Enabled() {
     return enabled;
 }
 
-// Single writer. A sequence check alone cannot make concurrent plain struct
+// Writers serialize on `writing` (Store); readers are lock-free. A sequence check alone cannot make concurrent plain struct
 // copies legal C++. Even discarded copies here only access atomic words.
 template<class T>
 class Snapshot {
@@ -32,7 +33,8 @@ public:
 
     // Writers are serialized (two stores at once would publish an even sequence over mixed words).
     void Store(const T& value) {
-        while (writing.test_and_set(std::memory_order_acquire)) {}
+        for (int spins = 0; writing.test_and_set(std::memory_order_acquire); ++spins)
+            if (spins >= 64) std::this_thread::yield();
         StoreLocked(value);
         writing.clear(std::memory_order_release);
     }
