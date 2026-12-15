@@ -11,13 +11,32 @@ set(ANYPS5_BREW_PREFIX "/opt/homebrew" CACHE PATH "Homebrew prefix that provides
 list(APPEND CMAKE_PREFIX_PATH "${ANYPS5_BREW_PREFIX}")
 
 # SDL2 (sdl2 or sdl2-compat; only the SDL2 API is used)
-find_package(SDL2 CONFIG REQUIRED)
-if(NOT TARGET SDL2::SDL2)
-    message(FATAL_ERROR "APS5_HOST_ARM64: SDL2 was found but does not provide SDL2::SDL2")
+# APS5_HOST_ARM64_SDL2_SUBMODULE=ON builds the pinned 3rdparty/SDL2 (static, as the x86 configuration does) instead.
+# brew's sdl2-compat runs on SDL3, whose disk audio driver changes channel counts and drain timing that the
+# AudioOut tests (SDL_AUDIODRIVER=disk/dummy) depend on; the pinned copy matches the x86 CI behaviour.
+option(APS5_HOST_ARM64_SDL2_SUBMODULE "Build the pinned 3rdparty/SDL2 instead of linking brew's SDL2 (arm64 host test builds)" OFF)
+if(APS5_HOST_ARM64_SDL2_SUBMODULE)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    set(SDL_RENDER OFF CACHE BOOL "" FORCE)
+    set(SDL_OPENGL OFF CACHE BOOL "" FORCE)
+    set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
+    set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
+    set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+    set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC_PIC ON CACHE BOOL "" FORCE)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/3rdparty/SDL2 ${CMAKE_BINARY_DIR}/3rdparty/SDL2 EXCLUDE_FROM_ALL)
+    set(ANYPS5_SDL2_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/3rdparty/SDL2/include")
+else()
+    find_package(SDL2 CONFIG REQUIRED)
+    if(NOT TARGET SDL2::SDL2)
+        message(FATAL_ERROR "APS5_HOST_ARM64: SDL2 was found but does not provide SDL2::SDL2")
+    endif()
+    add_library(SDL2-static INTERFACE)
+    target_link_libraries(SDL2-static INTERFACE SDL2::SDL2)
+    get_target_property(ANYPS5_SDL2_INCLUDE_DIR SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
 endif()
-add_library(SDL2-static INTERFACE)
-target_link_libraries(SDL2-static INTERFACE SDL2::SDL2)
-get_target_property(ANYPS5_SDL2_INCLUDE_DIR SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
 
 # zstd: the headers come from the submodule (include paths already point there), the library from brew.
 find_library(ANYPS5_ZSTD_LIBRARY NAMES libzstd.a zstd REQUIRED)

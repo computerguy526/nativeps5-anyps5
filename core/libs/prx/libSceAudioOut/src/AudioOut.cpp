@@ -127,6 +127,7 @@ struct Port {
     int mixLevel = DEFAULT_VOLUME;
     std::uint64_t lastDataOutputTime = 0;
     std::uint64_t virtualQueueEnd = 0;
+    std::uint64_t processOffset = 0; // sceKernelGetProcessTime() - host steady clock, fixed for one contiguous run of blocks
     AudioOut2PadLayout padLayout;
     SDL_AudioDeviceID device = 0;
     SDL_AudioSpec spec = {};
@@ -370,7 +371,10 @@ static void queueAudio(Port& port, const void* data, std::unique_lock<std::mutex
 static void paceVirtualPort(Port& port, bool hasData, std::unique_lock<std::mutex>& lock) {
     const std::uint64_t now = hostMonotonicUs();
     const auto queued = static_cast<std::int64_t>(port.virtualQueueEnd - now);
-    if (queued <= 0) port.virtualQueueEnd = now;
+    if (queued <= 0) {
+        port.virtualQueueEnd = now;
+        port.processOffset = sceKernelGetProcessTime() - now;
+    }
     if (!hasData) {
         if (queued > 0) sleepUs(lock, static_cast<std::uint64_t>(queued));
         return;
@@ -391,7 +395,10 @@ static void outputVirtualPort(Port& port, const void* data, std::unique_lock<std
         PadSubmitHapticFrames_nid_postfix(pad.data() + AUDIO_OUT2_PAD_VIBRATION_LEFT, pad.data() + AUDIO_OUT2_PAD_VIBRATION_RIGHT, AUDIO_OUT2_PAD_CHANNELS, port.samplesNum, port.freq);
     } else if (!pad.empty()) {
         constexpr std::uint32_t grainFrames = 256;
-        const auto begin = port.virtualQueueEnd - (1000000ULL * port.samplesNum) / port.freq;
+        // The pad's legacy haptic timeline reads sceKernelGetProcessTime(); the pacing clock is the host's steady clock
+        // (a different epoch), so the stamps are shifted into the process-time domain with an offset that stays fixed
+        // while blocks are contiguous (a per-block offset would jitter by microseconds and make neighbours overlap).
+        const auto begin = port.virtualQueueEnd - (1000000ULL * port.samplesNum) / port.freq + port.processOffset;
         for (std::uint32_t frame = 0; frame < port.samplesNum;) {
             const auto count = std::min(grainFrames, port.samplesNum - frame);
             const auto start = begin + (1000000ULL * frame) / port.freq;
