@@ -130,6 +130,7 @@ void TestNonFiniteSamplesAreIgnoredInTheMix() {
     const auto played = Play([&](AudioOut2ContextHandle context, AudioOut2PortHandle port) {
         SetData(port, data.data());
         Require(sceAudioOut2ContextPush(context, 1) == 0);
+        SetData(port, nullptr);        // the held buffer would repeat on every later push
     });
     for (const float sample : played) Require(std::isfinite(sample));
     RequirePlayed(played, {&expected});
