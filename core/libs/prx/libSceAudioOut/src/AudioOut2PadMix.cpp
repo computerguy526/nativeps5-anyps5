@@ -70,13 +70,15 @@ void AudioOut2AccumulatePadFrame(AudioOut2Route route, const float* in, std::uin
     const auto left = route == AudioOut2Route::PadSpeaker ? AUDIO_OUT2_PAD_SPEAKER_LEFT : AUDIO_OUT2_PAD_VIBRATION_LEFT;
     const auto right = route == AudioOut2Route::PadSpeaker ? AUDIO_OUT2_PAD_SPEAKER_RIGHT : AUDIO_OUT2_PAD_VIBRATION_RIGHT;
     const auto rightSource = channels == 2 ? 1u : 0u;
-    pad[left] += in[0] * volume[0];
-    pad[right] += in[rightSource] * volume[rightSource];
+    // A NaN or infinite guest sample is dropped, as in the main mix: it would make the pad frame NaN, and
+    // std::clamp passes NaN on to the controller speaker and the haptic motors.
+    if (std::isfinite(in[0])) pad[left] += in[0] * volume[0];
+    if (std::isfinite(in[rightSource])) pad[right] += in[rightSource] * volume[rightSource];
 }
 
 void AudioOut2FinishPadMix(float* out, std::uint32_t frames) {
     const auto samples = static_cast<std::size_t>(frames) * AUDIO_OUT2_PAD_CHANNELS;
-    for (std::size_t index = 0; index < samples; index++) out[index] = std::clamp(out[index], -1.0f, 1.0f);
+    for (std::size_t index = 0; index < samples; index++) out[index] = std::isfinite(out[index]) ? std::clamp(out[index], -1.0f, 1.0f) : 0.0f;
 }
 
 std::array<std::uint8_t, 2> AudioOut2RumbleFromPadFrames(const float* pad, std::uint32_t frames) {

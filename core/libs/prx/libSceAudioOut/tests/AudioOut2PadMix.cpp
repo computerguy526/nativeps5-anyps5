@@ -92,6 +92,26 @@ int main() {
     const float unity[2] = {1.0f, 1.0f};
 
     {
+        // rc-review 12-15: non-finite guest samples on the pad routes are dropped (speaker and vibration), and the
+        // finish step never passes NaN/inf to the controller.
+        const float nan = std::nanf(""), inf = INFINITY;
+        float pad[AUDIO_OUT2_PAD_CHANNELS] = {};
+        const float stereo[2] = {nan, 0.5f};
+        AudioOut2AccumulatePadFrame(AudioOut2Route::PadSpeaker, stereo, 2, unity, pad);
+        Require(pad[AUDIO_OUT2_PAD_SPEAKER_LEFT] == 0.0f && pad[AUDIO_OUT2_PAD_SPEAKER_RIGHT] == 0.5f, "NaN speaker sample dropped, other side kept");
+        const float mono[1] = {-inf};
+        AudioOut2AccumulatePadFrame(AudioOut2Route::PadVibration, mono, 1, unity, pad);
+        Require(pad[AUDIO_OUT2_PAD_VIBRATION_LEFT] == 0.0f && pad[AUDIO_OUT2_PAD_VIBRATION_RIGHT] == 0.0f, "inf vibration sample dropped");
+        float mixed[AUDIO_OUT2_PAD_CHANNELS] = {};
+        mixed[0] = nan;
+        mixed[1] = inf;
+        mixed[2] = 2.0f;
+        mixed[3] = -0.25f;
+        AudioOut2FinishPadMix(mixed, 1);
+        Require(mixed[0] == 0.0f && mixed[1] == 0.0f && mixed[2] == 1.0f && mixed[3] == -0.25f, "finish: non-finite -> 0, finite clamped");
+    }
+
+    {
         auto out = Silence<frames>();
         const float speaker[frames] = {0.5f, -0.25f, 0.125f};
         const float half[1] = {0.5f};
