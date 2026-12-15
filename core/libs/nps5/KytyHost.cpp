@@ -37,6 +37,7 @@
 #include "prx/libkernel/Equeue/Equeue.hpp"
 #include "prx/libScePad/include/PadInputTypes.hpp"
 #include "prx/libScePad/include/PadState.hpp"
+#include "../prx/libScePad/src/KeelSnapshot.hpp"
 #include "prx/libSceVideoOut/include/VirtualPadScript.hpp"
 
 namespace {
@@ -93,6 +94,7 @@ struct MotionSlot {
 };
 std::mutex g_motionMutex;
 MotionSlot g_motion[kMotionPorts];
+KeelPad::Snapshot<MotionSlot> g_eventMotion[kMotionPorts];
 std::atomic<std::uint64_t> g_motionSamples{0};
 std::atomic<std::uint64_t> g_flips{0};
 
@@ -351,8 +353,13 @@ __attribute__((visibility("default"))) void Nps5KytyHostPublishPad(int port, con
         input.touch[i].id = state->touch[i].id;
     }
     if (port >= 0 && port < kMotionPorts) {
-        std::lock_guard lock(g_motionMutex);
-        const MotionSlot& m = g_motion[port];
+        MotionSlot m;
+        if (KeelPad::Enabled()) {
+            m = g_eventMotion[port].Load();
+        } else {
+            std::lock_guard lock(g_motionMutex);
+            m = g_motion[port];
+        }
         if (m.valid && std::chrono::steady_clock::now() - m.time < std::chrono::milliseconds(kMotionMaxAgeMs)) {
             input.hasMotion = true;
             input.accel = m.accel;
@@ -370,14 +377,20 @@ __attribute__((visibility("default"))) void Nps5KytyHostPublishPadMotion(int por
     for (int i = 0; i < 6; ++i) {
         if (!std::isfinite(motion[i])) return;
     }
-    std::lock_guard lock(g_motionMutex);
-    MotionSlot& m = g_motion[port];
+    MotionSlot m{};
     m.valid = true;
     for (int i = 0; i < 3; ++i) {
         m.accel[static_cast<std::size_t>(i)] = motion[i];
         m.gyro[static_cast<std::size_t>(i)] = motion[3 + i];
     }
-    m.time = std::chrono::steady_clock::now();
+    if (KeelPad::Enabled()) {
+        m.time = std::chrono::steady_clock::now();
+        g_eventMotion[port].Store(m);
+    } else {
+        std::lock_guard lock(g_motionMutex);
+        m.time = std::chrono::steady_clock::now();
+        g_motion[port] = m;
+    }
     g_motionSamples.fetch_add(1);
 } catch (...) {
     LogFailure("PublishPadMotion");
