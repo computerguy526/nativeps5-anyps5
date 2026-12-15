@@ -40,8 +40,17 @@ public:
     static constexpr uint64_t Capacity = 64;
     std::atomic<uint64_t> expiry{100000};
 
-    // Sole producer, already serialized by the host controller.
+    // Producers are serialized here: the window's per-frame publish and a virtual-pad script thread both
+    // publish port 0 (rc-review 12-15). Readers stay lock-free.
     uint32_t Publish(const PadInputState& input, uint64_t now) {
+        while (publishing.test_and_set(std::memory_order_acquire)) {}
+        const auto pressed = PublishLocked(input, now);
+        publishing.clear(std::memory_order_release);
+        return pressed;
+    }
+
+private:
+    uint32_t PublishLocked(const PadInputState& input, uint64_t now) {
         if (Same(current.input, input)) return 0;
         const auto pressed = input.buttons & ~current.input.buttons;
         const bool clear = input.intercepted || (pressed && now - current.pressedAt > expiry.load());
@@ -66,6 +75,7 @@ public:
         return pressed;
     }
 
+public:
     Reading Latest(bool consume) {
         for (;;) {
             auto h = head.load(std::memory_order_acquire);
@@ -115,6 +125,7 @@ public:
     }
 
 private:
+    std::atomic_flag publishing;
     Sample current;
     std::atomic<uint64_t> head{0};
     Snapshot<Sample> ring[Capacity];

@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory(dir=here) as build:
         sys.exit("thinned FIFO mismatch")
     print("tap, ring, overflow, parity passed")
     print(run("stress", "1").decode().strip())
+    print(run("writers", "1").decode().strip())
 
     # Mutate only the latch in an in-memory build. Require the exact tap assertion.
     source = (src / "PadState.cpp").read_text()

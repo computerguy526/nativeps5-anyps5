@@ -30,7 +30,16 @@ class Snapshot {
 public:
     Snapshot() { Store(T{}); }
 
+    // Writers are serialized (two stores at once would publish an even sequence over mixed words).
     void Store(const T& value) {
+        while (writing.test_and_set(std::memory_order_acquire)) {}
+        StoreLocked(value);
+        writing.clear(std::memory_order_release);
+    }
+
+private:
+    std::atomic_flag writing;
+    void StoreLocked(const T& value) {
         Word copy[N]{};
         std::memcpy(copy, &value, sizeof(T));
         const auto start = sequence.load(std::memory_order_relaxed);
@@ -42,6 +51,7 @@ public:
         sequence.store(start + 2, std::memory_order_release);
     }
 
+public:
     T Load() const {
         Word copy[N];
         for (;;) {

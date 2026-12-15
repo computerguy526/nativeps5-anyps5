@@ -60,6 +60,25 @@ static void Stress() {
     std::printf("%u writes, %u consistent snapshots\n", updates, reads);
 }
 
+// Two producers on one port (window publish + virtual-pad script): every publish gets its own ticket and the
+// newest cell stays readable (rc-review 12-15; without the publish lock tickets are lost or Latest spins).
+static void Writers() {
+    constexpr unsigned per = 200'000;
+    KeelPad::Input port;
+    std::atomic<int> ready{0};
+    auto write = [&](unsigned parity) {
+        ++ready;
+        while (ready.load() < 2) {}
+        for (unsigned i = 0; i < per; ++i) port.Publish(Pattern(2 * i + parity + 2), i + 1);
+    };
+    std::thread a(write, 0u), b(write, 1u);
+    a.join();
+    b.join();
+    const auto s = port.Latest(false).sample;
+    CHECK(s.ticket == 2 * per);
+    std::printf("2 writers, %u publishes, ticket %llu\n", 2 * per, static_cast<unsigned long long>(s.ticket));
+}
+
 static void Publish(const PadInputState& state) {
     clockUs += 1000;
     PadPublishInput_nid_postfix(state);
@@ -165,6 +184,7 @@ int main(int argc, char** argv) {
     if (!std::strcmp(argv[1], "tap")) Tap();
     else if (!std::strcmp(argv[1], "ring")) Ring();
     else if (!std::strcmp(argv[1], "stress")) Stress();
+    else if (!std::strcmp(argv[1], "writers")) Writers();
     else if (!std::strcmp(argv[1], "parity")) Parity();
     else return 2;
 }
