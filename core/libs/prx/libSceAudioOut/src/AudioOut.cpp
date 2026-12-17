@@ -127,7 +127,7 @@ struct Port {
     int mixLevel = DEFAULT_VOLUME;
     std::uint64_t lastDataOutputTime = 0;
     std::uint64_t virtualQueueEnd = 0;
-    std::uint64_t processOffset = 0; // sceKernelGetProcessTime() - host steady clock, fixed for one contiguous run of blocks
+    std::uint64_t processOffset = 0;  // sceKernelGetProcessTime() - host steady clock, fixed for one contiguous run of blocks
     AudioOut2PadLayout padLayout;
     SDL_AudioDeviceID device = 0;
     SDL_AudioSpec spec = {};

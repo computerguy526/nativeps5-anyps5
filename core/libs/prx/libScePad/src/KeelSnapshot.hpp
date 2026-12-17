@@ -20,15 +20,14 @@ inline bool Enabled() {
 
 // Writers serialize on `writing` (Store); readers are lock-free. A sequence check alone cannot make concurrent plain struct
 // copies legal C++. Even discarded copies here only access atomic words.
-template<class T>
-class Snapshot {
+template <class T> class Snapshot {
     using Word = std::uint64_t;
     static_assert(std::is_trivially_copyable_v<T> && std::atomic<Word>::is_always_lock_free);
     static constexpr auto N = (sizeof(T) + sizeof(Word) - 1) / sizeof(Word);
     std::atomic<Word> sequence{0};
     std::atomic<Word> words[N]{};
 
-public:
+  public:
     Snapshot() { Store(T{}); }
 
     // Writers are serialized (two stores at once would publish an even sequence over mixed words).
@@ -39,7 +38,7 @@ public:
         writing.clear(std::memory_order_release);
     }
 
-private:
+  private:
     std::atomic_flag writing;
     void StoreLocked(const T& value) {
         Word copy[N]{};
@@ -53,7 +52,7 @@ private:
         sequence.store(start + 2, std::memory_order_release);
     }
 
-public:
+  public:
     T Load() const {
         Word copy[N];
         for (;;) {
@@ -68,4 +67,4 @@ public:
         return result;
     }
 };
-} // namespace KeelPad
+}  // namespace KeelPad

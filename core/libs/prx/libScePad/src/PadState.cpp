@@ -81,12 +81,12 @@ namespace {
         std::atomic<unsigned> settings{Motion | Tilt};
         std::atomic_flag consuming = ATOMIC_FLAG_INIT;
         KeelPad::Snapshot<EventHistory> history;
-        KeelPad::Sample batch[KeelPad::Input::Capacity]; // FIFO consumer only
+        KeelPad::Sample batch[KeelPad::Input::Capacity];  // FIFO consumer only
     };
     EventPort ports[PAD_MAX_CONTROLLERS];
     std::atomic<unsigned> connections{1};
     std::atomic<bool> ready{false}, failed{false};
-    std::uint64_t initializedAt = 0; // published by ready
+    std::uint64_t initializedAt = 0;  // published by ready
 
     std::mutex stateMutex;
     std::array<PadSlot, PAD_MAX_CONTROLLERS> slots = [] {
@@ -223,8 +223,8 @@ bool Pad::IsInitialized() {
 }
 
 namespace {
-PadData BuildData(ReadHistory& slot, const PadInputState& state, std::uint64_t changeTime, std::uint64_t fuseTime,
-                  const Pad::InputCommandFile::Input& injected, bool motionEnabled, bool connected, std::uint8_t connectedCount) {
+PadData BuildData(ReadHistory& slot, const PadInputState& state, std::uint64_t changeTime, std::uint64_t fuseTime, const Pad::InputCommandFile::Input& injected,
+                  bool motionEnabled, bool connected, std::uint8_t connectedCount) {
     PadData data{};
     const bool intercepted = state.intercepted;
     data.buttons = intercepted ? kInterceptedButton : state.buttons | injected.buttons;
@@ -314,8 +314,7 @@ std::uint8_t ConnectedCount() {
     return connectedCount;
 }
 
-PadData BuildData(PadSlot& slot, const PadInputState& state, std::uint64_t changeTime, std::uint64_t fuseTime,
-                  const Pad::InputCommandFile::Input& injected) {
+PadData BuildData(PadSlot& slot, const PadInputState& state, std::uint64_t changeTime, std::uint64_t fuseTime, const Pad::InputCommandFile::Input& injected) {
     return BuildData(slot, state, changeTime, fuseTime, injected, slot.output.motionEnabled, slot.connected, ConnectedCount());
 }
 
@@ -363,9 +362,7 @@ Pad::InputCommandFile::Input InjectedTitleInput(std::uint64_t now, bool intercep
     return injected;
 }
 
-std::uint64_t LatchExpiry(const ReadHistory& slot) {
-    return std::clamp(slot.readInterval + slot.readInterval / 2, kLatchExpiry, kLatchExpiryLimit);
-}
+std::uint64_t LatchExpiry(const ReadHistory& slot) { return std::clamp(slot.readInterval + slot.readInterval / 2, kLatchExpiry, kLatchExpiryLimit); }
 
 // A single consumer advances the FIFO and saves fusion/touch history. A
 // simultaneous reader uses a private copy of the last committed history
@@ -374,7 +371,9 @@ struct Consumer {
     EventPort& port;
     bool owns;
     explicit Consumer(EventPort& p) : port(p), owns(!p.consuming.test_and_set(std::memory_order_acquire)) {}
-    ~Consumer() { if (owns) port.consuming.clear(std::memory_order_release); }
+    ~Consumer() {
+        if (owns) port.consuming.clear(std::memory_order_release);
+    }
 };
 
 bool ThinBacklog() {
@@ -690,7 +689,8 @@ void Pad::SetTiltCorrection(int port, bool enabled) {
     if (KeelPad::Enabled()) {
         auto& settings = ports[port].settings;
         auto old = settings.load();
-        while (!settings.compare_exchange_weak(old, (old & ~Tilt) | (enabled ? Tilt : 0u) | ResetBias)) {}
+        while (!settings.compare_exchange_weak(old, (old & ~Tilt) | (enabled ? Tilt : 0u) | ResetBias)) {
+        }
         return;
     }
     std::lock_guard lock(stateMutex);

@@ -11,18 +11,16 @@ using std::uint32_t;
 using std::uint64_t;
 
 inline bool Same(const PadInputState& a, const PadInputState& b) {
-    return a.buttons == b.buttons && a.sticks == b.sticks &&
-        a.analogButtonsL2 == b.analogButtonsL2 && a.analogButtonsR2 == b.analogButtonsR2 &&
-        a.touchLeft == b.touchLeft && a.touchRight == b.touchRight &&
-        a.hasMotion == b.hasMotion && a.accel == b.accel && a.gyro == b.gyro &&
-        a.touch == b.touch && a.deviceKind == b.deviceKind && a.intercepted == b.intercepted;
+    return a.buttons == b.buttons && a.sticks == b.sticks && a.analogButtonsL2 == b.analogButtonsL2 && a.analogButtonsR2 == b.analogButtonsR2 &&
+           a.touchLeft == b.touchLeft && a.touchRight == b.touchRight && a.hasMotion == b.hasMotion && a.accel == b.accel && a.gyro == b.gyro &&
+           a.touch == b.touch && a.deviceKind == b.deviceKind && a.intercepted == b.intercepted;
 }
 
 struct Sample {
     PadInputState input;
     uint64_t timestamp = 0;
     uint64_t ticket = 0;
-    uint64_t first = 1; // oldest sample allowed after capture or overflow
+    uint64_t first = 1;  // oldest sample allowed after capture or overflow
     uint64_t pressedAt = 0;
     std::uint8_t l2 = 0, r2 = 0;
 };
@@ -37,7 +35,7 @@ struct Reading {
 // Committing both together prevents a concurrent clear from consuming an
 // edge belonging to a later sample. Full 64-bit tickets track ring overruns.
 class alignas(64) Input {
-public:
+  public:
     static constexpr uint64_t Capacity = 64;
     std::atomic<uint64_t> expiry{100000};
 
@@ -54,7 +52,7 @@ public:
         return pressed;
     }
 
-private:
+  private:
     uint32_t PublishLocked(const PadInputState& input, uint64_t now) {
         if (Same(current.input, input)) return 0;
         const auto pressed = input.buttons & ~current.input.buttons;
@@ -73,14 +71,13 @@ private:
         auto old = head.load(std::memory_order_relaxed);
         for (;;) {
             const auto sticky = (clear ? 0u : static_cast<uint32_t>(old)) | pressed;
-            if (head.compare_exchange_strong(old, (current.ticket << 32) | sticky,
-                                             std::memory_order_release, std::memory_order_relaxed)) break;
+            if (head.compare_exchange_strong(old, (current.ticket << 32) | sticky, std::memory_order_release, std::memory_order_relaxed)) break;
             // Only a reader clearing the previous mask can race this commit.
         }
         return pressed;
     }
 
-public:
+  public:
     Reading Latest(bool consume) {
         for (;;) {
             auto h = head.load(std::memory_order_acquire);
@@ -114,9 +111,8 @@ public:
             if (thin && n > limit) {
                 int kept = 0;
                 for (int j = 0; j < n; ++j) {
-                    if (kept + n - j > limit && j + 1 < n &&
-                        out[j].input.buttons == out[j+1].input.buttons &&
-                        out[j].input.intercepted == out[j+1].input.intercepted) {
+                    if (kept + n - j > limit && j + 1 < n && out[j].input.buttons == out[j + 1].input.buttons &&
+                        out[j].input.intercepted == out[j + 1].input.intercepted) {
                         discarded[out[j].ticket % Capacity] = out[j].ticket;
                     } else {
                         out[kept++] = out[j];
@@ -124,12 +120,12 @@ public:
                 }
                 n = std::min(kept, limit);
             }
-            next = n ? out[n-1].ticket + 1 : end;
+            next = n ? out[n - 1].ticket + 1 : end;
             return n;
         }
     }
 
-private:
+  private:
     std::atomic_flag publishing;
     Sample current;
     std::atomic<uint64_t> head{0};
@@ -137,4 +133,4 @@ private:
     alignas(64) uint64_t next = 1;
     uint64_t discarded[Capacity]{};
 };
-} // namespace KeelPad
+}  // namespace KeelPad

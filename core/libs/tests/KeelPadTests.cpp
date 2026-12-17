@@ -11,7 +11,13 @@
 static std::uint64_t clockUs = 1000;
 extern "C" std::uint64_t APS5_VABI sceKernelGetProcessTime() { return clockUs; }
 
-#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr); std::exit(1); } } while (0)
+#define CHECK(expr)                                                                                                                                            \
+    do {                                                                                                                                                       \
+        if (!(expr)) {                                                                                                                                         \
+            std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr);                                                                                            \
+            std::exit(1);                                                                                                                                      \
+        }                                                                                                                                                      \
+    } while (0)
 
 static PadInputState Pattern(unsigned n) {
     PadInputState s{};
@@ -68,7 +74,8 @@ static void Writers() {
     std::atomic<int> ready{0};
     auto write = [&](unsigned parity) {
         ++ready;
-        while (ready.load() < 2) {}
+        while (ready.load() < 2) {
+        }
         for (unsigned i = 0; i < per; ++i) port.Publish(Pattern(2 * i + parity + 2), i + 1);
     };
     std::thread a(write, 0u), b(write, 1u);
@@ -135,7 +142,7 @@ static void Ring() {
         PadInputState move{};
         move.sticks[0] = i;
         Publish(move);
-        PadPublishInput_nid_postfix(move); // unchanged input is not queued
+        PadPublishInput_nid_postfix(move);  // unchanged input is not queued
     }
     CHECK(Pad::ReadState().left_stick_x == 70);
     CHECK(Pad::Read(batch, 5) == 5);
